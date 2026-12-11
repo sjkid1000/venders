@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minesweeper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-1: #0d0f23;
+    --bg-2: #1a1442;
+    --panel: rgba(255, 255, 255, .06);
+    --panel-edge: rgba(255, 255, 255, .12);
+    --tile: #2c3068;
+    --tile-hi: #3a3f82;
+    --tile-open: #eceefb;
+    --text: #eef0ff;
+    --muted: #9aa0d0;
+    --amber: #ffb347;
+    --danger: #ff5d73;
+    --ok: #5ee0a0;
+    --cell: clamp(50px, 14vw, 68px);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 96px 16px 32px;
+    font-family: "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(900px 500px at 50% -10%, #3a2a8f55, transparent 70%),
+      radial-gradient(700px 500px at 90% 110%, #ff5d7322, transparent 70%),
+      linear-gradient(160deg, var(--bg-1), var(--bg-2));
+    background-attachment: fixed;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  header { text-align: center; }
+  h1 {
+    margin: 0;
+    font-size: clamp(2.4rem, 7vw, 3.6rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  header p {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 1.05rem;
+  }
+
+  .card {
+    padding: 20px;
+    border-radius: 24px;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .6);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .stat {
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, .22);
+    text-align: center;
+  }
+  .stat span { display: block; font-size: .8rem; color: var(--muted); }
+  .stat strong { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, var(--cell));
+    grid-auto-rows: var(--cell);
+    gap: 8px;
+    justify-content: center;
+  }
+  .tile {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    font: 600 1.6rem/1 "Outfit", system-ui, sans-serif;
+    color: var(--text);
+    background: linear-gradient(180deg, var(--tile-hi), var(--tile));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 4px 0 #1b1e45;
+    cursor: pointer;
+    transition: transform .12s ease, background .12s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tile:hover:not(.open) { transform: translateY(-2px); background: linear-gradient(180deg, #484e9a, #343a7a); }
+  .tile:active:not(.open) { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 1px 0 #1b1e45; }
+  .tile.flagged { color: var(--amber); }
+  .tile.open {
+    background: var(--tile-open);
+    box-shadow: none;
+    cursor: default;
+    animation: pop .18s ease-out;
+  }
+  .tile.boom { background: var(--danger); color: #fff; }
+  .tile.n1 { color: #3b5bdb; }
+  .tile.n2 { color: #12a05c; }
+  .tile.n3 { color: #e03131; }
+  .tile.n4 { color: #7048e8; }
+  .tile.n5, .tile.n6, .tile.n7, .tile.n8 { color: #1b1e45; }
+  .tile svg { display: block; }
+  @keyframes pop { from { transform: scale(.88); } to { transform: scale(1); } }
+
+  .tile:focus-visible, .btn:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+
+  .controls { display: flex; gap: 10px; margin-top: 16px; }
+  .btn {
+    flex: 1;
+    padding: 12px 14px;
+    border: 1px solid var(--panel-edge);
+    border-radius: 14px;
+    font: 500 1rem "Outfit", system-ui, sans-serif;
+    color: var(--text);
+    background: rgba(255, 255, 255, .07);
+    cursor: pointer;
+    transition: background .15s ease;
+  }
+  .btn:hover { background: rgba(255, 255, 255, .13); }
+  .btn.primary { background: var(--text); color: var(--bg-1); border-color: transparent; font-weight: 600; }
+  .btn.primary:hover { background: #fff; }
+  .btn[aria-pressed="true"] { background: var(--amber); color: #2a1a00; border-color: transparent; }
+
+  .status {
+    min-height: 1.5em;
+    margin-top: 14px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .status.win { color: var(--ok); font-weight: 600; }
+  .status.lose { color: var(--danger); font-weight: 600; }
+
+  footer { color: var(--muted); font-size: .9rem; text-align: center; max-width: 420px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tile, .tile.open { transition: none; animation: none; }
+  }
+  .nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px clamp(16px, 4vw, 32px);
+  background: rgba(13, 15, 35, .6);
+  border-bottom: 1px solid var(--panel-edge);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.nav-logo {
+  color: var(--text);
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.nav-links {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+}
+.nav-links a {
+  display: block;
+  padding: 8px 14px;
+  border-radius: 10px;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background .15s ease, color .15s ease;
+}
+.nav-links a:hover { background: rgba(255, 255, 255, .08); color: var(--text); }
+.nav-links a[aria-current="page"] { background: rgba(255, 255, 255, .12); color: var(--text); }
+.nav-links a:focus-visible, .nav-logo:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+</style>
+</head>
+<body>
+    <nav class="nav">
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="#">Minesweeper</a></li>
+            <li><a href="wavelength.html">Wavelength</a></li>
+            <li><a href="https://www.nytimes.com/games/wordle/index.html" target="_blank">Wordle</a></li>
+            <li><a href="https://poople.io/" target="_blank">Poople</a></li>
+            <li><a href="https://krillion.io/" target="_blank">Krillion</a></li>
+        </ul>
+    </nav>
+    <header>
+        <h1>Minesweeper</h1>
+        <p>5 &times; 5 board. 4 hidden mines. Clear every safe tile.</p>
+    </header>
+
+    <main class="card">
+        <div class="stats">
+            <div class="stat"><span>Mines left</span><strong id="count">4</strong></div>
+            <div class="stat"><span>Time</span><strong id="time">0s</strong></div>
+            <div class="stat"><span>Best</span><strong id="best">&ndash;</strong></div>
+        </div>
+
+        <div class="grid" id="grid" role="grid" aria-label="Minesweeper board"></div>
+
+        <div class="status" id="status" aria-live="polite">Click any tile to start.</div>
+
+        <div class="controls">
+            <button class="btn" id="flagBtn" type="button" aria-pressed="false">Flag mode: off</button>
+            <button class="btn primary" id="resetBtn" type="button">New game</button>
+        </div>
+    </main>
+
+    <footer>
+    Right-click or long-press a tile to flag it. On a touch screen you can also switch on flag mode.
+    </footer>
+
+    <script>
+        (function () {
+        var SIZE = 5, MINES = 4;
+        var FLAG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 4h12l-3 4.5L18 13H6z" fill="currentColor"/></svg>';
+        var MINE = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><circle cx="12" cy="12" r="5.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.3 5.3l2.8 2.8M15.9 15.9l2.8 2.8M18.7 5.3l-2.8 2.8M8.1 15.9l-2.8 2.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+        var gridEl = document.getElementById('grid');
+        var countEl = document.getElementById('count');
+        var timeEl = document.getElementById('time');
+        var bestEl = document.getElementById('best');
+        var statusEl = document.getElementById('status');
+        var flagBtn = document.getElementById('flagBtn');
+        var resetBtn = document.getElementById('resetBtn');
+
+        var cells, tiles, started, over, flagMode = false;
+        var timer = null, seconds = 0, longPressed = false;
+
+        function loadBest() {
+            try { var b = localStorage.getItem('ms5x5-best'); if (b) bestEl.textContent = b + 's'; } catch (e) {}
+        }
+        function saveBest(s) {
+            try {
+            var b = parseInt(localStorage.getItem('ms5x5-best'), 10);
+            if (!b || s < b) { localStorage.setItem('ms5x5-best', s); bestEl.textContent = s + 's'; }
+            } catch (e) {}
+        }
+
+        function neighbors(i) {
+            var r = Math.floor(i / SIZE), c = i % SIZE, out = [];
+            for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) {
+            if (!dr && !dc) continue;
+            var nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) out.push(nr * SIZE + nc);
+            }
+            return out;
+        }
+
+        function stopTimer() { clearInterval(timer); timer = null; }
+
+        function newGame() {
+            stopTimer();
+            seconds = 0; timeEl.textContent = '0s';
+            cells = []; tiles = []; started = false; over = false;
+            gridEl.innerHTML = '';
+            for (var i = 0; i < SIZE * SIZE; i++) {
+            cells.push({ mine: false, open: false, flag: false, n: 0 });
+            var t = document.createElement('button');
+            t.type = 'button';
+            t.className = 'tile';
+            t.setAttribute('aria-label', 'Tile ' + (i + 1) + ', hidden');
+            bind(t, i);
+            gridEl.appendChild(t);
+            tiles.push(t);
+            }
+            setStatus('Click any tile to start.', '');
+            updateCount();
+        }
+
+        function bind(t, i) {
+            var pressTimer = null;
+            t.addEventListener('click', function () {
+            if (longPressed) { longPressed = false; return; }
+            handleClick(i);
+            });
+            t.addEventListener('contextmenu', function (e) { e.preventDefault(); toggleFlag(i); });
+            t.addEventListener('pointerdown', function (e) {
+            if (e.pointerType !== 'touch') return;
+            pressTimer = setTimeout(function () { longPressed = true; toggleFlag(i); }, 380);
+            });
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+            t.addEventListener(ev, function () { clearTimeout(pressTimer); });
+            });
+        }
+
+        function setStatus(msg, cls) {
+            statusEl.textContent = msg;
+            statusEl.className = 'status' + (cls ? ' ' + cls : '');
+        }
+
+        function placeMines(safe) {
+            var placed = 0;
+            while (placed < MINES) {
+            var i = Math.floor(Math.random() * cells.length);
+            if (i !== safe && !cells[i].mine) { cells[i].mine = true; placed++; }
+            }
+            cells.forEach(function (c, i) {
+            c.n = neighbors(i).filter(function (j) { return cells[j].mine; }).length;
+            });
+        }
+
+        function startTimer() {
+            timer = setInterval(function () { seconds++; timeEl.textContent = seconds + 's'; }, 1000);
+        }
+
+        function handleClick(i) {
+            if (over) return;
+            if (flagMode) { toggleFlag(i); return; }
+            var c = cells[i];
+            if (c.flag || c.open) return;
+            if (!started) { started = true; placeMines(i); startTimer(); setStatus('Good luck.', ''); }
+            if (c.mine) { lose(i); return; }
+            reveal(i);
+            checkWin();
+        }
+
+        function reveal(i) {
+            var c = cells[i];
+            if (c.open || c.flag) return;
+            c.open = true;
+            var t = tiles[i];
+            t.classList.add('open');
+            t.setAttribute('aria-label', c.n ? 'Tile ' + (i + 1) + ', ' + c.n : 'Tile ' + (i + 1) + ', empty');
+            if (c.n > 0) { t.textContent = c.n; t.classList.add('n' + c.n); }
+            else neighbors(i).forEach(reveal);
+        }
+
+        function toggleFlag(i) {
+            if (over || cells[i].open) return;
+            var c = cells[i];
+            c.flag = !c.flag;
+            tiles[i].innerHTML = c.flag ? FLAG : '';
+            tiles[i].classList.toggle('flagged', c.flag);
+            updateCount();
+        }
+
+        function updateCount() {
+            var flags = cells.filter(function (c) { return c.flag; }).length;
+            countEl.textContent = MINES - flags;
+        }
+
+        function lose(hit) {
+            over = true; stopTimer();
+            cells.forEach(function (c, i) {
+            if (c.mine) {
+                tiles[i].classList.add('open');
+                tiles[i].classList.remove('flagged');
+                tiles[i].innerHTML = MINE;
+                if (i === hit) tiles[i].classList.add('boom');
+            }
+            });
+            setStatus('Boom. You hit a mine. Try again?', 'lose');
+        }
+
+        function checkWin() {
+            var left = cells.filter(function (c) { return !c.mine && !c.open; }).length;
+            if (left === 0) {
+            over = true; stopTimer();
+            setStatus('Board cleared in ' + seconds + 's. Nice work.', 'win');
+            saveBest(seconds);
+            }
+        }
+
+        flagBtn.addEventListener('click', function () {
+            flagMode = !flagMode;
+            flagBtn.setAttribute('aria-pressed', flagMode);
+            flagBtn.textContent = 'Flag mode: ' + (flagMode ? 'on' : 'off');
+        });
+        resetBtn.addEventListener('click', newGame);
+
+        loadBest();
+        newGame();
+        })();
+    </script>
+</body>
+</html>
